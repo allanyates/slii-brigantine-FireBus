@@ -1,0 +1,7 @@
+{
+  "name": "FireBus",
+  "version": "1.0.0",
+  "description": "RS-485 protocol and shared definitions for the fire controller and fire stations",
+  "frameworks": "arduino",
+  "platforms": "espressif32"
+}
