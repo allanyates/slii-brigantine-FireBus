@@ -6,6 +6,7 @@ namespace firebus {
 
 bool Port::begin(HardwareSerial& s, int rxPin, int txPin, int dePin) {
   s_ = &s;
+  s.setRxBufferSize(1024);    // firmware blocks arrive while flash is being written
   s.begin(BAUD, SERIAL_8N1, rxPin, txPin);
   bool ok = s.setPins(rxPin, txPin, -1, dePin);
   ok = s.setMode(UART_MODE_RS485_HALF_DUPLEX) && ok;

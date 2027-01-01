@@ -16,7 +16,7 @@ static const uint8_t  VERSION       = 1;
 static const uint8_t  MASTER_ADDR   = 0xF0;
 static const uint8_t  NO_ADDR       = 0xFF;
 static const uint8_t  MAX_STATIONS  = 9;
-static const size_t   MAX_PAYLOAD   = 32;
+static const size_t   MAX_PAYLOAD   = 200;                   // raw frame stays under 254 for COBS
 static const size_t   MAX_RAW       = 6 + MAX_PAYLOAD + 2;
 static const size_t   MAX_WIRE      = MAX_RAW + 1 + 2;       // COBS overhead + 2 delimiters
 
@@ -25,7 +25,10 @@ static const uint32_t REPLY_TIMEOUT_MS = 20;    // a full exchange is normally a
 static const uint32_t TURNAROUND_US    = 300;   // bus settle time before either end transmits
 static const uint32_t LINK_TIMEOUT_MS  = 3000;  // station: no poll for this long -> safe state
 
-enum FrameType : uint8_t { FRAME_POLL = 1, FRAME_STATUS = 2 };
+enum FrameType : uint8_t { FRAME_POLL = 1, FRAME_STATUS = 2,
+                           FRAME_FW_BEGIN = 3, FRAME_FW_DATA = 4, FRAME_FW_QUERY = 5,
+                           FRAME_FW_STATE = 6, FRAME_FW_ACTIVATE = 7 };   // firmware update
+static const uint8_t BROADCAST_ADDR = 0xFE;   // no reply
 enum LedMode   : uint8_t { LED_OFF = 0, LED_ON = 1, LED_BLINK = 2 };
 
 // POLL flags
