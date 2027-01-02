@@ -52,9 +52,10 @@ class FwDistributor {
 public:
   FwStore store;                                            // Filled over Wi-Fi
   bool start(uint16_t installed);                           // Store is complete and verified
-  void step(Port &port, bool alarm);
+  void step(Port &port, bool alarm, uint16_t installed);
   bool busy() const { return phase_ != IDLE; }
-  void status(char *text, size_t size) const;               // Lines separated by ';'
+  // "phase,percent,ending;station,result,version;..." version is 8 hex digits, or -
+  void status(char *text, size_t size) const;
 private:
   enum Phase  : uint8_t { IDLE, CHECK, ERASE, SEND, VERIFY, ACTIVATE, RETURN };
   enum Result : uint8_t { NONE, PENDING, CURRENT, TARGET, UPDATED, NO_REPLY, FAILED, REFUSED, NOT_BACK, OLD_AGAIN, SKIPPED };
@@ -69,6 +70,11 @@ private:
   uint32_t         pos_ = 0, low_ = 0, since_ = 0, last_ = 0;
   uint16_t         blocks_ = 0;
   uint8_t          at_ = 0, seq_ = 0;
+  void survey(Port &port);                                  // Versions, while idle
+  uint32_t         version_[STATION_COUNT] = {};            // First 4 bytes of the MD5, 0 unknown
+  uint32_t         surveyed_ = 0;
+  uint16_t         installed_ = 0;
+  uint8_t          surveyAt_ = 0, silent_[STATION_COUNT] = {};
   bool             querying_ = false;
 };
 

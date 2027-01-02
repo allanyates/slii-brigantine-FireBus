@@ -194,6 +194,8 @@ bool FwDistributor::query(Port &port, uint8_t a, uint8_t type, uint8_t &state, u
         state = rx.payload[0];
         next  = get32(rx.payload + 1);
         memcpy(sum, rx.payload + 5, 16);
+        version_[a] = ((uint32_t)sum[0] << 24) | ((uint32_t)sum[1] << 16) | ((uint32_t)sum[2] << 8) | sum[3];
+        silent_[a]  = 0;
         return true;
       }
     }
@@ -202,9 +204,31 @@ bool FwDistributor::query(Port &port, uint8_t a, uint8_t type, uint8_t &state, u
   return false;
 }
 
-void FwDistributor::step(Port &port, bool alarm) {
+// One station every two seconds, so the versions are on hand when asked for
+void FwDistributor::survey(Port &port) {
+  if ((millis() - surveyed_) < 2000) return;
+  surveyed_ = millis();
+  for (uint8_t i = 0; i < STATION_COUNT; i++) {
+    surveyAt_ = (surveyAt_ + 1) % STATION_COUNT;
+    if (installed_ & (1 << surveyAt_)) {
+      uint8_t  state, sum[16];
+      uint32_t next;
+      if (!query(port, surveyAt_, FRAME_FW_QUERY, state, next, sum) && (++silent_[surveyAt_] >= 3)) {
+        version_[surveyAt_] = 0;
+        silent_[surveyAt_]  = 3;
+      }
+      return;
+    }
+  }
+}
 
-  if (phase_ == IDLE) return;
+void FwDistributor::step(Port &port, bool alarm, uint16_t installed) {
+
+  installed_ = installed;
+  if (phase_ == IDLE) {
+    if (!alarm) survey(port);
+    return;
+  }
   if (alarm) { finish("Stopped: alarm active"); return; }
 
   uint8_t  state, sum[16];
@@ -343,15 +367,15 @@ void FwDistributor::step(Port &port, bool alarm) {
 }
 
 void FwDistributor::status(char *text, size_t size) const {
-  static const char *names[] = { "", "waiting", "up to date", "to update", "updated", "no updater or offline",
-                                 "failed", "refused: in use", "not back", "back on old firmware", "not restarted" };
-  static const char *phases[] = { "", "Checking", "Erasing", "Sending", "Verifying", "Restarting", "Restarting" };
-  size_t used;
-  if (phase_ == SEND) used = snprintf(text, size, "Sending %u%%", (unsigned)((uint64_t)pos_ * 100 / store.size));
-  else                used = snprintf(text, size, "%s", busy() ? phases[phase_] : ending_);
+  unsigned percent = (phase_ == SEND) ? (unsigned)((uint64_t)pos_ * 100 / store.size) : 0;
+  size_t   used    = snprintf(text, size, "%u,%u,%s", (unsigned)phase_, percent, busy() ? "" : ending_);
   for (uint8_t a = 0; (a < STATION_COUNT) && (used < size); a++) {
-    if (result_[a] != NONE) {
-      used += snprintf(text + used, size - used, ";%s: %s", STATION_SHORT_NAMES[a], names[result_[a]]);
+    if (!(installed_ & (1 << a))) continue;
+    if (version_[a]) {
+      used += snprintf(text + used, size - used, ";%u,%u,%08lx", a, result_[a], (unsigned long)version_[a]);
+    }
+    else {
+      used += snprintf(text + used, size - used, ";%u,%u,-", a, result_[a]);
     }
   }
 }
